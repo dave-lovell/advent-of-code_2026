@@ -1,0 +1,51 @@
+---
+title: "01"
+author: "Dave"
+format: html
+editor: visual
+---
+
+```{r setup}
+input <- readLines(here("R", "2025", "01", "input.txt"))
+```
+
+```{r solve}
+library(stringr)
+
+input <- 
+  str_replace(input, "L", "-") |> 
+  str_remove("R") |> 
+  as.numeric()
+
+position <- cumsum(c(50, input))
+
+cycle <- function(x){
+  
+  abs(x) %% 100
+  
+}
+
+tru_position <- cycle(position)
+
+sum(tru_position == 0)
+
+library(purrr)
+
+spin <- function(x, y){
+
+  x <- x[length(x)]
+  (x:(x + y))[-1]
+  
+}
+
+
+
+
+positions <- accumulate(input, spin, .init = 50)
+
+positions <- list_c(positions)
+
+positions <- cycle(positions)
+
+sum(positions == 0)
+```

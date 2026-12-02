@@ -1,0 +1,32 @@
+---
+title: "01"
+author: "Dave"
+format: html
+editor: visual
+---
+
+```{r setup}
+library(here)
+
+ids <- readLines(here("R", "01", "input.txt"))
+```
+
+## Get product of three most common ids
+
+```{r product}
+ids <- as.numeric(ids)
+
+id_table <-
+  table(ids) |> 
+  sort(decreasing = TRUE)
+
+product <-
+  names(id_table)[1:3] |> 
+  as.numeric() |> 
+  prod()
+
+small_prod <- 
+  names(id_table)[(length(id_table) - 2):length(id_table)] |> 
+  as.numeric() |> 
+  prod()
+```

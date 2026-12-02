@@ -1,0 +1,44 @@
+---
+title: "02"
+author: "Dave"
+format: html
+editor: visual
+---
+
+```{r setup}
+library(stringr)
+
+input <- readLines(here("R", "02", "input.txt"))
+```
+
+```{r solve}
+## Path is roygbv
+
+default_path <- c("r", "o", "y", "g", "b", "v")
+
+input <- str_split_1(input, "")
+
+input <- c("r", input)
+
+total_distance <- function(program, path = default_path){
+  
+  indeces <- match(program, path)
+
+  distance <- indeces[-1] - indeces[-length(indeces)]
+
+  distance[distance <= 0] <- distance[distance <= 0] + 6
+
+  sum(distance)
+  
+}
+
+total_distance(input)
+
+input_factor <- ordered(input, levels = c("r", "v", "b", "g", "y", "o"))
+
+longest <-
+  sort(input_factor) |> 
+  as.character()
+
+total_distance(longest)
+```
