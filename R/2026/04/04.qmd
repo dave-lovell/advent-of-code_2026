@@ -8,95 +8,88 @@ editor: visual
 ```{r setup}
 library(here)
 library(stringr)
-library(combinat)
+library(purrr)
 
 barcodes <- readLines(here("R", "2026", "04", "input.txt"))
+
+barcodes <- str_replace_all(barcodes, "\\?", "m")
 ```
 
 ```{r instructions}
 
-code <- "?ooygg?"
+code <- barcodes[[994]]
 
 instructions <- function(code){
   
-  chars <- str_split_1(code, "")
-  chars <- unique(chars[chars != "?"])
-  
-  if(length(chars) == 0) chars <- "r"
-  
-  if(length(chars) == 1) optimal_solution <- chars
-  else{
-    
-    len <- nchar(code)
-    char_len <- length(chars)
 
-  combinations <- combn(rep(chars, len), len)
   
-  redundant <- 
-    apply(combinations, 2,
-          
-          function(this_instruction){
-            
-            ins_len <- length(this_instruction)
-            
-            is_redundant <- FALSE
-            
-            for(i in seq_along(1:(ins_len - 1))){
-              
-              test_case <- rep_len(this_instruction[1:i], ins_len)
-              
-              if(all(test_case == this_instruction)) is_redundant <- TRUE
-            }
-            
-            is_redundant
-            
-          })
+}
+
+code <- c("r", "m", "w", "m", "o", "m")
+size <- 4L
+
+overlay <- function(code, size){
   
-  combinations <- combinations[,!redundant]
+  c_len <- length(code)
+  cols <- ceiling(c_len / size)
   
-  combinations <-
-    apply(combinations, 2, list) |> 
-    unlist(recursive = FALSE)
+  new_len <- size * cols
   
-  combinations <- unique(combinations)
+  code <- c(code, rep("m", new_len - c_len))
   
-  all_combinations <- 
-    map(1:length(combinations[[1]]) - 1,
-      
-      \(x){
-        
-        comb_subset <- map(combinations, \(y) y[1:x])
-      
-        unique(comb_subset)
-        
-      }) |> 
-    
-    list_c() |> 
-    
-    c(combinations) |> 
-    unique()
+  dim(code) <- c(size, cols)
   
-  optimal_solution <- NULL
-  i <- 1
+  map(1:cols, \(col) code[,col])
   
-  regex <-
-    str_c("^", str_replace_all(code, "\\?", "."), "$")
+}
+
+overlaid <- overlay(code, 3)
   
-  while(is.null(optimal_solution)){
-    
-    proposal <-
-      rep_len(all_combinations[[i]], len) |> 
-      str_c(collapse = "")
-    
-    if(str_detect(proposal, regex)){
-      optimal_solution <- all_combinations[[i]]
-    }
-    
-    i <- i + 1
-    
-  }}
+compress <- function(overlaid){
   
-  optimal_solution
+  reduce(overlaid, 
+         \(uno, dos){
+           
+           uno_mis <- uno == "m"
+           dos_mis <- dos == "m"
+           
+           out <- vector("character", length(uno))
+           
+           # both same (inc. both missing)
+           out[uno == dos] <- uno[uno == dos]
+
+           # one missing
+           one_missing <- xor(uno_mis, dos_mis)
+           
+           out[one_missing] <- 
+             str_c(uno[one_missing], dos[one_missing]) |> 
+             str_remove_all("m")
+           
+           # clash
+           out[out == ""] <- "x" 
+           # x will never be matched
+
+           out
+           
+         })
+  
+}
+
+compress(overlaid)
+
+map_overlay <- function(code, ...){
+  map(1:length(code), \(x) overlay(code, x), ...)
+}
+
+
+solve <- function(code){
+  
+  overlays <- map_overlay(code, .progress = "overlays")
+  solutions <- map(overlays, compress, .progress = "solving")
+  
+  solutions <- keep(solutions, \(x) !any(x == "x"))
+  
+  solutions[[1]]
   
 }
 ```
@@ -104,6 +97,29 @@ instructions <- function(code){
 ## Solve part 1
 
 ```{r solvo}
-solutions <- 
-  map(barcodes, instructions, .progress = TRUE)
+instructions <- 
+  map(barcodes, \(x) str_split_1(x, "")) |> 
+  map(solve) |> 
+  map(\(x) str_c(x, collapse = ""))
+
+cbind(barcodes[1:10], instructions[1:10])
+
+map(instructions, nchar) |> 
+  unlist() |> 
+  sum()
+```
+
+## Part 2
+
+This took 10 or more minutes to execute - I could have made the code more efficient but probably not for any net time gain.
+
+```{r part_2}
+one_giant_barcode <-
+  str_c(barcodes, collapse = "") |> 
+  str_split_1("")
+
+solution <- solve(one_giant_barcode)
+
+length(one_giant_barcode)
+length(solution)
 ```
