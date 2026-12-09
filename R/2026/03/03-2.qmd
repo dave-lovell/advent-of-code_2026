@@ -1,0 +1,167 @@
+---
+title: "03-2"
+author: "Dave"
+format: html
+editor: visual
+---
+
+```{r setup}
+library(here)
+library(fs)
+library(stringr)
+library(dplyr)
+library(purrr)
+
+input <- readLines(here("R", "2026", "03", "input.txt"))
+
+#input <- c(
+#  ".#...",
+#  "....#",
+#  ".....",
+#  "#....",
+#  "...#."
+#)
+
+columns <- nchar(input[1])
+
+input <- str_split_fixed(input, "", n = columns)
+
+trees <- input != "."
+
+dim(trees)
+```
+
+## Find rotated squares
+
+1.  Create function that converts from position in 1D vector to index in 2D matrix
+2.  Create vector of all tree positions
+3.  Create per-tree list of positions of all trees below or to the left of each tree
+4.  For each tree:
+    1.  Determine vector to each other tree (left or below)
+    2.  See if rotating that vector hits another tree (times 2)
+    3.  If so it's a square
+
+### 1. Position to cartesian co-ordinates function
+
+```{r position-to-index}
+t_len <- unique(dim(trees))
+
+pos_to_ind <- function(x){
+  
+  row <- x %% t_len
+  row[row == 0] <- t_len
+  
+  col <- (x - row)/t_len + 1
+  
+  out <- c(row, col)
+  
+  dim(out) <- c(length(x), 2)
+  
+  out
+}
+
+pos_to_ind(1)
+pos_to_ind(141)
+pos_to_ind(142)
+pos_to_ind(900)
+```
+
+### Create tree-vector relationships thingo
+
+```{r tree_graph_type_thing}
+tree_pos <- which(trees)
+
+## We'll just relate very tree to every tree after it
+
+tree_links <- function(tree_position){
+  
+  this_tree_index <- pos_to_ind(tree_position)
+  
+  subsequent_trees <- tree_pos[tree_pos > tree_position]
+  
+  subsequent_tree_indeces <- pos_to_ind(subsequent_trees)
+  
+  relative_paths <- 
+    apply(subsequent_tree_indeces, 1,
+          \(x) x - this_tree_index)
+  
+  t(relative_paths)
+}
+
+test <- tree_links(first(tree_pos))
+
+tree_graph <- 
+  map(tree_pos, tree_links)
+
+
+length(first(tree_graph))
+length(last(tree_graph))
+```
+
+### Create function to rotate vector
+
+```{r vec_rotate_function}
+
+is_square <- function(x, origin){ # origin is position of original tree
+  
+  apply(x, 1,
+        \(y){
+          
+          out <- NA
+          
+          if(length(y) != 0){
+            
+            stopifnot(length(y) == 2)
+          
+          ## y[2] is 'x' vector, y[1] is 'y' vector
+          ## (according to conventinal cartesian coord reference)
+
+            
+            rotate <- function(path){
+              new <- rev(path)
+              new[2] <- -new[2]
+              new
+            }
+            
+            paths <- vector("list", 2)
+            paths[[1]] <- rotate(y)
+            paths[[2]] <- rotate(paths[[1]])
+            
+            tree_2 <- origin + y
+          
+            tree_3 <- tree_2 + paths[[1]]
+          
+            tree_4 <- tree_3 + paths[[2]]
+            
+            ## Don't go off the grid
+            in_bounds <- \(foo) foo >= 1 & foo <=t_len
+            
+            if(all(in_bounds(c(tree_3, tree_4)))){
+              square <- trees[tree_3] & trees[tree_4]
+              
+              if(square){
+               out <-
+                 str_c(
+                  sort(c(origin[1], tree_2[1], tree_3[1], tree_4[1])),
+                  sort(c(origin[2], tree_2[2], tree_3[2], tree_4[2])),
+                  sep = "-", collapse = "-")
+              }}}
+          
+          out
+          
+        })
+}
+
+squares <- 
+  imap(tree_graph, 
+       function(vectors, index){
+         
+         is_square(vectors, origin = pos_to_ind(tree_pos[index]))
+         
+       }) |> 
+  list_c()
+
+n_squares <- n_distinct(squares, na.rm = TRUE)
+
+n_squares
+```
