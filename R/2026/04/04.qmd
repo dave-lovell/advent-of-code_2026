@@ -1,0 +1,109 @@
+---
+title: "04"
+author: "Dave"
+format: html
+editor: visual
+---
+
+```{r setup}
+library(here)
+library(stringr)
+library(combinat)
+
+barcodes <- readLines(here("R", "2026", "04", "input.txt"))
+```
+
+```{r instructions}
+
+code <- "?ooygg?"
+
+instructions <- function(code){
+  
+  chars <- str_split_1(code, "")
+  chars <- unique(chars[chars != "?"])
+  
+  if(length(chars) == 0) chars <- "r"
+  
+  if(length(chars) == 1) optimal_solution <- chars
+  else{
+    
+    len <- nchar(code)
+    char_len <- length(chars)
+
+  combinations <- combn(rep(chars, len), len)
+  
+  redundant <- 
+    apply(combinations, 2,
+          
+          function(this_instruction){
+            
+            ins_len <- length(this_instruction)
+            
+            is_redundant <- FALSE
+            
+            for(i in seq_along(1:(ins_len - 1))){
+              
+              test_case <- rep_len(this_instruction[1:i], ins_len)
+              
+              if(all(test_case == this_instruction)) is_redundant <- TRUE
+            }
+            
+            is_redundant
+            
+          })
+  
+  combinations <- combinations[,!redundant]
+  
+  combinations <-
+    apply(combinations, 2, list) |> 
+    unlist(recursive = FALSE)
+  
+  combinations <- unique(combinations)
+  
+  all_combinations <- 
+    map(1:length(combinations[[1]]) - 1,
+      
+      \(x){
+        
+        comb_subset <- map(combinations, \(y) y[1:x])
+      
+        unique(comb_subset)
+        
+      }) |> 
+    
+    list_c() |> 
+    
+    c(combinations) |> 
+    unique()
+  
+  optimal_solution <- NULL
+  i <- 1
+  
+  regex <-
+    str_c("^", str_replace_all(code, "\\?", "."), "$")
+  
+  while(is.null(optimal_solution)){
+    
+    proposal <-
+      rep_len(all_combinations[[i]], len) |> 
+      str_c(collapse = "")
+    
+    if(str_detect(proposal, regex)){
+      optimal_solution <- all_combinations[[i]]
+    }
+    
+    i <- i + 1
+    
+  }}
+  
+  optimal_solution
+  
+}
+```
+
+## Solve part 1
+
+```{r solvo}
+solutions <- 
+  map(barcodes, instructions, .progress = TRUE)
+```
