@@ -1,0 +1,150 @@
+---
+title: "03"
+author: "Dave"
+format: html
+editor: visual
+---
+
+```{r setup}
+library(here)
+library(stringr)
+library(purrr)
+library(dplyr)
+
+input <- readLines(here("R", "2026", "03", "input.txt"))
+
+input <- 
+  c(
+    ".#...",
+    "....#",
+    ".....",
+    "#....",
+    "...#."
+  )
+
+rows <- nchar(input[1])
+cols <- length(input)
+
+input <- 
+  map(input, \(x) str_split_1(x, "")) |> 
+  list_c()
+
+input <- input == "#"
+
+dim(input) <- c(rows, cols)
+
+trees <- input
+```
+
+```{r find_squares}
+
+## Get every vertical 'side'
+
+squares <- vector("logical", )
+
+rowwise_tree_indeces <- apply(trees, 1, which) 
+
+## Every ordered combination
+
+vertical_sides <- 
+  map(rowwise_tree_indeces,
+    \(x){
+      grid <- expand.grid(x, x)
+      names(grid) <- c("a", "b")
+      
+      grid <- grid[grid[["a"]] != grid[["b"]], ]
+      
+      grid <-
+        as_tibble(grid) |> 
+        rowwise() |> 
+        mutate(sorted = str_c(sort(c(a, b)), collapse = "-")) |> 
+        arrange(a) |> 
+        group_by(sorted) |> 
+        summarise(across(c(a, b), first)) |> 
+        ungroup() |> 
+        select(-sorted) |>
+        as.matrix()
+    })
+```
+
+```{r detect-pairs}
+
+## Every square is defined by xmin, xmax, ymin
+squares <-
+imap(vertical_sides,
+    \(sides, current_row){
+      sides <-
+        as_tibble(sides) |> 
+        mutate(side_length = b - a)
+      
+      pmap(sides,
+           \(a, b, side_length){
+             
+             if(current_row + side_length <= length(vertical_sides)){
+             
+             check_row <-
+               vertical_sides[[current_row + side_length]] |> 
+               as_tibble()
+             
+             matching <- filter(check_row,
+                                .data[["a"]] == .env[["a"]],
+                                .data[["b"]] == .env[["b"]])
+             
+             if(nrow(matching) > 0){
+               
+               #browser()
+               
+               out <- c(y_min = a,
+                        y_max = b, 
+                        x_min = current_row,
+                        x_max = current_row+side_length)
+               
+             } else out <- NA
+             
+             } else {
+               out <- NA
+             }
+             
+             out
+             
+           })
+    })
+
+squares <-
+  map(squares, \(x) keep(x, \(y) !all(is.na(y)))) |> 
+  keep(\(x) length(x) > 0)
+
+squares <- unlist(squares, recursive = FALSE)
+
+squares <- 
+  tibble(
+    x_min = unlist(map(squares, "x_min")),
+    x_max = unlist(map(squares, "x_max")),
+    y_min = unlist(map(squares, "y_min")),
+    y_max = unlist(map(squares, "y_max")),
+  )
+
+## Check no dupes
+
+rowwise(squares) |> 
+  mutate(across(everything(), as.character)) |> 
+  mutate(unique_id = str_flatten(c(x_min, x_max, y_max), collapse = "-")) |> 
+  group_by(unique_id) |> 
+  count() |> 
+  filter(n > 1)
+
+nrow(squares)
+```
+
+## Rotated
+
+```{r rotated}
+rm(squares)
+
+indeces <-
+  apply(trees, 1, which) |> 
+  imap(\(x, y) expand.grid(x, y)) |> 
+  list_rbind()
+
+
+```
