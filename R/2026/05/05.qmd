@@ -1,0 +1,159 @@
+---
+title: "05"
+author: "Dave"
+format: html
+editor: visual
+---
+
+```{r setup}
+library(here)
+library(stringr)
+library(purrr)
+library(dplyr)
+library(rlang)
+
+input <- readLines(here("R", "2026", "05", "input.txt"))
+```
+
+## Parse buttons
+
+```{r make_parser}
+
+parse_btn <- function(buttons){
+  
+  btn <-
+    str_split_1(buttons, " ") |> 
+    str_remove_all("[\\[\\]]")
+  
+  btn_fns <- 
+    map(btn,
+        \(x){
+          
+          if(str_detect(x, "oct")){
+            
+            function(y){
+              as.octmode(y) |>
+                as.character() |> 
+                as.numeric()
+            }
+            
+            } else if(str_detect(x, "bksp")){
+              
+              function(input){
+                
+                input <- as.character(input)
+                
+                if(nchar(input) == 1) out <- 0
+                else{
+                  
+                  out <-
+                    str_sub(input, 1L, -2L) |>
+                    as.numeric()
+                }
+                
+                out
+                }
+              
+              
+            } else if(str_detect(x, "\\-\\>")){
+              
+              nums <- 
+                str_replace_all(x, "\\-\\>", " ") |> 
+                str_squish() |> 
+                str_split_1(" ")
+              
+
+              new_function(
+                pairlist2(input =,
+                          replace = nums[1],
+                          with = nums[2]),
+                     
+                     quote({
+                       as.character(input) |> 
+                         str_replace_all(replace, with) |> 
+                         as.numeric()
+                     }))
+            
+            } else if(str_detect(x, "/")){
+                
+              denominator <- 
+                str_extract(x, "\\d") |> 
+                as.numeric()
+              
+              new_function(
+                pairlist2(input = , by = denominator),
+                quote(floor(input/by))
+              )
+              
+            } else if(str_detect(x, "\\*")){
+                
+              multiplier <- 
+                str_extract(x, "\\d") |> 
+                as.numeric()
+              
+              new_function(
+                pairlist2(input = , by = multiplier),
+                quote(input * by)
+              )
+              
+            } else if(str_detect(x, "\\d")){
+                
+              append <-
+                str_extract(x, "\\d")
+              
+              new_function(
+                pairlist2(input =, new = append),
+                quote({
+                  as.character(input) |> 
+                  str_c(new) |> 
+                    as.numeric()
+                }))
+              
+              } else {stop("Parse error")}
+          })
+  
+}
+
+button_functions <- parse_btn(input)
+```
+
+## All presses (3 or fewer)
+
+```{r all_presses}
+
+three_presses <-
+  expand.grid(button_functions, 
+              button_functions,
+              button_functions) |> 
+  as_tibble() |>
+  set_names("one", "two", "three")
+
+
+two_presses <-
+  expand.grid(button_functions, button_functions) |> 
+  as_tibble() |> 
+  set_names("one", "two") |> 
+  mutate(three = list(identity))
+
+one_press <- 
+  tibble(one = button_functions) |> 
+  mutate(two = list(identity), three = list(identity))
+
+all_presses <- 
+  rbind(one_press, two_presses, three_presses) |> 
+  mutate(start = 0) |> 
+  relocate(start) |> 
+  distinct()
+
+result <- 
+  all_presses |> 
+  pmap_dbl(function(start, one, two, three){
+    start |> 
+      one() |> 
+      two() |> 
+      three()
+  })
+
+solution <- sum(unique(result))
+solution
+```

@@ -9,6 +9,7 @@ editor: visual
 library(here)
 library(stringr)
 library(purrr)
+library(dplyr)
 
 barcodes <- readLines(here("R", "2026", "04", "input.txt"))
 
@@ -17,18 +18,10 @@ barcodes <- str_replace_all(barcodes, "\\?", "m")
 
 ```{r instructions}
 
-code <- barcodes[[994]]
-
-instructions <- function(code){
-  
-
-  
-}
-
 code <- c("r", "m", "w", "m", "o", "m")
 size <- 4L
 
-overlay <- function(code, size){
+good_length <- function(code, size){
   
   c_len <- length(code)
   cols <- ceiling(c_len / size)
@@ -39,59 +32,32 @@ overlay <- function(code, size){
   
   dim(code) <- c(size, cols)
   
-  map(1:cols, \(col) code[,col])
+  result <- apply(code, 1, \(x){
+    
+    out <- unique(x)
+    out <- out[out != "m"]
+    
+    max(length(out), 1)
+    })
+  
+  all(result == 1)
   
 }
 
-overlaid <- overlay(code, 3)
+crack_code <- function(code){
   
-compress <- function(overlaid){
+  min_instr <- n_distinct(code[code!="m"])
+  if(min_instr == 0) min_instr <- 1
   
-  reduce(overlaid, 
-         \(uno, dos){
-           
-           uno_mis <- uno == "m"
-           dos_mis <- dos == "m"
-           
-           out <- vector("character", length(uno))
-           
-           # both same (inc. both missing)
-           out[uno == dos] <- uno[uno == dos]
-
-           # one missing
-           one_missing <- xor(uno_mis, dos_mis)
-           
-           out[one_missing] <- 
-             str_c(uno[one_missing], dos[one_missing]) |> 
-             str_remove_all("m")
-           
-           # clash
-           out[out == ""] <- "x" 
-           # x will never be matched
-
-           out
-           
-         })
+  max_instr <- length(code)
+  
+  along <- min_instr:max_instr
+  
+  along[detect_index(along, \(x) good_length(code, x))]
   
 }
 
-compress(overlaid)
-
-map_overlay <- function(code, ...){
-  map(1:length(code), \(x) overlay(code, x), ...)
-}
-
-
-solve <- function(code){
-  
-  overlays <- map_overlay(code, .progress = "overlays")
-  solutions <- map(overlays, compress, .progress = "solving")
-  
-  solutions <- keep(solutions, \(x) !any(x == "x"))
-  
-  solutions[[1]]
-  
-}
+crack_code(code)
 ```
 
 ## Solve part 1
@@ -99,14 +65,9 @@ solve <- function(code){
 ```{r solvo}
 instructions <- 
   map(barcodes, \(x) str_split_1(x, "")) |> 
-  map(solve) |> 
-  map(\(x) str_c(x, collapse = ""))
+  map_dbl(crack_code)
 
-cbind(barcodes[1:10], instructions[1:10])
-
-map(instructions, nchar) |> 
-  unlist() |> 
-  sum()
+sum(instructions)
 ```
 
 ## Part 2
@@ -118,8 +79,7 @@ one_giant_barcode <-
   str_c(barcodes, collapse = "") |> 
   str_split_1("")
 
-solution <- solve(one_giant_barcode)
+solution <- crack_code(one_giant_barcode)
 
-length(one_giant_barcode)
-length(solution)
+solution
 ```
